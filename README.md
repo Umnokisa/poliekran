@@ -33,7 +33,7 @@ By itself, PowerPoint puts a full-screen show on one monitor and may close it wh
 
 The installer is not signed, so Windows SmartScreen may warn about an unknown publisher. Click More info → Run anyway to continue.
 
-The file `Poliekran-1.4.0-setup.exe` is a Windows installer, not a portable standalone EXE. It installs the PowerPoint COM add-in for the current user, registers it in the per-user registry and copies the user guide. It does not require administrator rights. Close PowerPoint before installing or updating.
+The file `Poliekran-1.4.1-setup.exe` is a Windows installer, not a portable standalone EXE. It installs the PowerPoint COM add-in for the current user, registers it in the per-user registry and copies the user guide. It does not require administrator rights. Close PowerPoint before installing or updating.
 
 **Updating.** Run the new installer. It notices the existing copy and offers to update it.
 
@@ -128,7 +128,7 @@ The script builds `For FUN (code)\out\Poliekran.dll` and `For FUN (code)\dist\Po
 
 The complete C# source code is included in the `For FUN (code)/` folder. You can change the add-in yourself—for example, adjust the control panel, show behavior or window handling—and build your own installer. The main implementation is in `For FUN (code)/src/ShowManager.cs`, the control panel is in `For FUN (code)/src/ControlForm.cs`, and the installer definition is in `For FUN (code)/installer/setup.nsi`.
 
-After making a change, run `For FUN (code)\build.cmd 1.4.0` on Windows. The compiled DLL is written to `For FUN (code)\out\Poliekran.dll`, and the installer is written to `For FUN (code)\dist\Poliekran-1.4.0-setup.exe`. Use a new three-part version number for a release that you distribute. The GitHub workflow in `.github/workflows/build.yml` performs the same build automatically for pushes, pull requests and version tags.
+After making a change, run `For FUN (code)\build.cmd 1.4.1` on Windows. The compiled DLL is written to `For FUN (code)\out\Poliekran.dll`, and the installer is written to `For FUN (code)\dist\Poliekran-1.4.1-setup.exe`. Use a new three-part version number for a release that you distribute. The GitHub workflow in `.github/workflows/build.yml` performs the same build automatically for pushes, pull requests and version tags.
 
 ### On GitHub
 
@@ -198,7 +198,7 @@ Bugs and ideas go to [Issues](../../issues). Pull requests are welcome.
 
 Установщик не подписан, поэтому Windows SmartScreen может предупредить о неизвестном издателе. Нажмите «Подробнее» → «Выполнить в любом случае».
 
-Файл `Poliekran-1.4.0-setup.exe` — это установщик Windows, а не переносимая самостоятельная программа. Он устанавливает COM-надстройку PowerPoint для текущего пользователя, регистрирует её в пользовательской части реестра и копирует инструкцию. Права администратора не нужны. Перед установкой или обновлением закройте PowerPoint.
+Файл `Poliekran-1.4.1-setup.exe` — это установщик Windows, а не переносимая самостоятельная программа. Он устанавливает COM-надстройку PowerPoint для текущего пользователя, регистрирует её в пользовательской части реестра и копирует инструкцию. Права администратора не нужны. Перед установкой или обновлением закройте PowerPoint.
 
 **Обновление.** Запустите новый установщик. Он увидит установленную версию и предложит её обновить.
 
@@ -291,7 +291,7 @@ For FUN (code)\build.cmd 1.2.3
 
 Полный исходный код на C# находится в папке `For FUN (code)/`. Его можно менять самостоятельно: например, настроить панель управления, поведение показов или работу с окнами, а затем собрать собственный установщик. Основная логика находится в `For FUN (code)/src/ShowManager.cs`, панель управления — в `For FUN (code)/src/ControlForm.cs`, а описание установщика — в `For FUN (code)/installer/setup.nsi`.
 
-После изменений запустите в Windows `For FUN (code)\build.cmd 1.4.0`. Собранная DLL появится в `For FUN (code)\out\Poliekran.dll`, а установщик — в `For FUN (code)\dist\Poliekran-1.4.0-setup.exe`. Для распространяемого выпуска используйте новый номер версии из трёх чисел. Workflow в `.github/workflows/build.yml` выполняет ту же сборку автоматически при push, pull request и отправке тега версии.
+После изменений запустите в Windows `For FUN (code)\build.cmd 1.4.1`. Собранная DLL появится в `For FUN (code)\out\Poliekran.dll`, а установщик — в `For FUN (code)\dist\Poliekran-1.4.1-setup.exe`. Для распространяемого выпуска используйте новый номер версии из трёх чисел. Workflow в `.github/workflows/build.yml` выполняет ту же сборку автоматически при push, pull request и отправке тега версии.
 
 ### На GitHub
 

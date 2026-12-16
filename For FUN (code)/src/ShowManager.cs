@@ -13,7 +13,8 @@ namespace Poliekran
         public Screen Scr;
         public bool Full, Reload;
         public int Sec;
-        public Show Master;
+        public Show Master, Backup;
+        public Probe Replacement;
         public dynamic Pres, Win;
         public IntPtr Hwnd;
         public Guard G;
@@ -49,9 +50,10 @@ namespace Poliekran
         bool inHb, busy;
         Show launching;
 
-        public ShowManager(object a)
+        public ShowManager(object a, bool startServices = true)
         {
             app = a;
+            if (!startServices) return;
             try { if (Directory.Exists(TmpDir)) foreach (var f in Directory.GetFiles(TmpDir)) try { File.Delete(f); } catch { } } catch { }
             Hook.Input += OnInput;
             Hook.On();
@@ -161,6 +163,7 @@ namespace Poliekran
 
         void Close(Show sh)
         {
+            if (sh.Backup != null) { Close(sh.Backup); sh.Backup = null; sh.Replacement = null; }
             try { if (sh.Pres != null) { sh.Pres.Saved = T; sh.Pres.Close(); } } catch { }
             sh.Pres = null;
             Del(sh.Tmp);
@@ -206,10 +209,17 @@ namespace Poliekran
                     Close(sh);
                     return;
                 }
+                if (sh.Master != null)
+                {
+                    int current = Slide(sh.Master);
+                    if (current > 0) slide = current;
+                }
+                if (slide > Count(sh)) slide = 1;
                 if (slide > 1 && slide <= Count(sh)) { try { sh.Win.View.GotoSlide(slide); } catch (Exception ex) { L.E("GotoSlide", ex); } }
                 if (slide > 0 && slide <= Count(sh)) sh.Last = slide;
                 Pointer(sh);
-                if (sh.Master == null) SyncFollowers(sh, slide);
+                if (sh.Hwnd != IntPtr.Zero) CommitReplacement(sh);
+                if (sh.Master == null) SyncFollowers(sh, Slide(sh));
             }
             finally { sh.Pending = false; busy = false; launching = null; }
         }
@@ -259,13 +269,13 @@ namespace Poliekran
             string cls = sh.Full ? "screenClass" : "PPTFrameClass";
             var c = W.Tops().Where(h => !sh.Before.Contains(h) && !used.Contains(h) && W.IsWindowVisible(h) && W.Cls(h) == cls).ToList();
             if (c.Count == 0) return IntPtr.Zero;
-            if (c.Count == 1) return c[0];
+            if (sh.Full && c.Count == 1) return c[0];
             string nm = "";
             try { nm = System.IO.Path.GetFileNameWithoutExtension((string)sh.Pres.Name); } catch { }
             var byName = nm.Length > 0 ? c.Where(h => HasName(W.Txt(h), nm)).ToList() : new List<IntPtr>();
             if (sh.Miss < 3) L.W("  " + c.Count + " candidates, " + byName.Count + " match '" + nm + "'");
             if (byName.Count == 1) return byName[0];
-            return sh.Miss >= 4 ? c[0] : IntPtr.Zero;
+            return IntPtr.Zero;
         }
 
         void Drop(Show sh)
@@ -288,7 +298,8 @@ namespace Poliekran
             if (sh.Hwnd == IntPtr.Zero)
             {
                 if (busy) return null;
-                if (Attach(sh)) return null;
+                try { if (Attach(sh)) { CommitReplacement(sh); Fire(); return null; } }
+                catch (Exception ex) { L.E("Attach", ex); return "attach failed"; }
                 return sh.Miss > 10 ? "window never appeared" : null;
             }
             if (!W.IsWindow(sh.Hwnd)) return "window destroyed";
@@ -296,8 +307,14 @@ namespace Poliekran
             if (i > 0 && i != sh.Last)
             {
                 sh.Last = i;
-                Fire();
                 if (sh.Master == null) SyncFollowers(sh, i);
+                Fire();
+            }
+            // A missed transition must heal even if the master stays on the same slide.
+            if (sh.Master != null && !sh.Master.Pending && !sh.Master.Stopping && i > 0)
+            {
+                int wanted = Slide(sh.Master);
+                if (wanted > 0 && wanted != i && SyncOne(sh, wanted)) Fire();
             }
             return null;
         }
@@ -306,13 +323,18 @@ namespace Poliekran
         {
             if (slide <= 0) return;
             foreach (var follower in Shows.Where(x => x.Master == master).ToList())
-            {
-                if (follower.Pending || follower.Stopping || follower.Win == null) continue;
-                int target = slide <= Count(follower) ? slide : 1;
-                if (Slide(follower) == target) { follower.Last = target; continue; }
-                try { follower.Win.View.GotoSlide(target); follower.Last = target; }
-                catch (Exception ex) { L.W("Sync " + follower.Title + ": " + ex.Message); }
-            }
+                SyncOne(follower, slide);
+        }
+
+        bool SyncOne(Show follower, int slide)
+        {
+            if (follower.Pending || follower.Stopping || follower.Win == null) return false;
+            int count = Count(follower);
+            if (count <= 0) return false;
+            int target = slide <= count ? slide : 1;
+            if (Slide(follower) == target) { follower.Last = target; return false; }
+            try { follower.Win.View.GotoSlide(target); follower.Last = target; return true; }
+            catch (Exception ex) { L.W("Sync " + follower.Title + ": " + ex.Message); return false; }
         }
 
         void Heartbeat()
@@ -338,14 +360,14 @@ namespace Poliekran
                     if (why == null)
                     {
                         if (enf) { sh.G?.Enforce(); Pointer(sh); }
-                        if (sh.Job != null || files) CheckFile(sh);
+                        if (sh.Backup == null && (sh.Job != null || files)) CheckFile(sh);
                         continue;
                     }
                     var g = sh.G;
                     bool user = ManualStops && g != null && why == "window destroyed" &&
                         ((DateTime.Now - g.ExitKey).TotalSeconds < 5 || (DateTime.Now - g.RClick).TotalSeconds < 15);
                     L.W("Show lost (" + why + (user ? ", ended by user" : "") + "): " + sh.Title);
-                    if (user) Stop(sh); else Lost(sh);
+                    if (user) Stop(sh); else if (sh.Backup != null) Rollback(sh); else Lost(sh);
                 }
             }
             finally { inHb = false; }
@@ -444,18 +466,61 @@ namespace Poliekran
             var w = sh.Win;
             Drop(sh);
             try { w?.View.Exit(); } catch { }
-            Close(sh);
+            if (sh.Stopping || !Shows.Contains(sh))
+            {
+                Close(new Show { Pres = np, Tmp = q.Tmp });
+                return;
+            }
+            sh.Backup = new Show { Pres = sh.Pres, Tmp = sh.Tmp, Last = sh.Last };
+            sh.Replacement = q;
             sh.Pres = np;
             sh.Tmp = q.Tmp;
-            sh.Stamp = q.T; sh.Size = q.N; sh.SeenL = -1;
+
             try
             {
                 int c = Count(sh);
                 Launch(sh, sh.Last <= c ? sh.Last : 1);
             }
-            catch (Exception ex) { L.E("Reload", ex); Lost(sh); }
+            catch (Exception ex) { L.E("Reload", ex); if (!sh.Stopping) Rollback(sh); }
             Fire();
         }
+
+        void CommitReplacement(Show sh)
+        {
+            if (sh.Backup == null) return;
+            var old = sh.Backup;
+            sh.Stamp = sh.Replacement.T;
+            sh.Size = sh.Replacement.N;
+            sh.SeenL = -1;
+            sh.Backup = null;
+            sh.Replacement = null;
+            Close(old);
+        }
+
+        void Rollback(Show sh)
+        {
+            var old = sh.Backup;
+            if (old == null) { Lost(sh); return; }
+            sh.Pending = true;
+            sh.Backup = null;
+            sh.Replacement = null;
+            var w = sh.Win;
+            Drop(sh);
+            try { w?.View.Exit(); } catch { }
+            Close(sh);
+            if (sh.Stopping || !Shows.Contains(sh)) { Close(old); return; }
+            sh.Pres = old.Pres;
+            sh.Tmp = old.Tmp;
+            sh.Last = old.Last;
+            sh.SeenL = -1;
+            L.W("Restoring previous presentation: " + sh.Title);
+            try { Launch(sh, sh.Last); }
+            catch (Exception ex) { L.E("Rollback", ex); Lost(sh); }
+            Fire();
+        }
+
+        public static IEnumerable<Show> NavigationTargets(IEnumerable<Show> selection)
+            => selection.Select(s => s.Master ?? s).Distinct();
 
         public int Pos(Show sh) => Slide(sh);
 
@@ -487,7 +552,7 @@ namespace Poliekran
 
         public void Restart(Show sh)
         {
-            if (sh.Pending || Blocked(sh)) throw new InvalidOperationException(UiText.ShowRestarting(sh.Title));
+            if (sh.Pending || sh.Backup != null || Blocked(sh)) throw new InvalidOperationException(UiText.ShowRestarting(sh.Title));
             L.W("Restart " + sh.Title);
             sh.Dead = false;
             sh.Hist.Clear();

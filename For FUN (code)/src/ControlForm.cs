@@ -69,8 +69,8 @@ namespace Poliekran
             opt.Controls.Add(rl);
 
             var bar = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 38 };
-            bar.Controls.Add(Btn(UiText.Previous, mgr.Prev));
-            bar.Controls.Add(Btn(UiText.Next, mgr.Next));
+            bar.Controls.Add(Btn(UiText.Previous, mgr.Prev, true));
+            bar.Controls.Add(Btn(UiText.Next, mgr.Next, true));
             bar.Controls.Add(Btn(UiText.Restart, mgr.Restart));
             bar.Controls.Add(Btn(UiText.Stop, mgr.Stop));
             var all = new Button { Text = UiText.StopAll, AutoSize = true };
@@ -125,7 +125,7 @@ namespace Poliekran
             }
         }
 
-        Button Btn(string t, Action<Show> a)
+        Button Btn(string t, Action<Show> a, bool navigation = false)
         {
             var b = new Button { Text = t, AutoSize = true };
             b.Click += (s, e) =>
@@ -135,7 +135,7 @@ namespace Poliekran
                     var sel = lv.SelectedItems.Cast<ListViewItem>().Select(i => (Show)i.Tag).ToList();
                     if (sel.Count == 0 && mgr.Shows.Count == 1) sel.Add(mgr.Shows[0]);
                     if (sel.Count == 0) { MessageBox.Show(this, UiText.SelectShow, UiText.AppName); return; }
-                    foreach (var sh in sel) a(sh);
+                    foreach (var sh in navigation ? ShowManager.NavigationTargets(sel) : sel) a(sh);
                 }
                 catch (Exception ex) { MessageBox.Show(this, ex.Message, UiText.AppName); }
             };
@@ -171,7 +171,7 @@ namespace Poliekran
             int pos = mgr.Pos(sh);
             string slide = pos > 0 ? pos + "/" + mgr.Count(sh) : "-";
             string st = sh.Dead ? string.Format(UiText.ShowCrashed, Math.Max(0, 60 - (int)(DateTime.Now - sh.DeadAt).TotalSeconds))
-                : sh.Pending || sh.Win == null ? UiText.Restarting : UiText.Running;
+                : sh.Pending || sh.Win == null || sh.Hwnd == IntPtr.Zero ? UiText.Restarting : UiText.Running;
             string cfg = (sh.Full ? UiText.FullScreen : UiText.Window) + ", " + UiText.Seconds(sh.Sec) + (sh.Reload ? ", " + UiText.WatchingFile : "") + (sh.Master == null ? "" : ", " + UiText.FollowsMaster);
             return new[] { sh.Title, ScrName(sh.Scr), slide, st, cfg };
         }

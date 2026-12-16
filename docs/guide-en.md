@@ -17,7 +17,7 @@ No administrator rights are needed.
 ## 2. Installing
 
 1. Close PowerPoint.
-2. Run `Poliekran-1.4.0-setup.exe`.
+2. Run `Poliekran-1.4.1-setup.exe`.
 3. If Windows shows "Windows protected your PC", click **More info** → **Run anyway**. The installer has no digital signature, so Windows does not recognize it.
 4. Choose English in the installer. The wizard, its buttons and the final page will then be in English. You can tick **Launch PowerPoint** on the last page.
 
@@ -137,7 +137,7 @@ If the timetable PC stands in a lobby and nobody comes near it:
 
 Close PowerPoint first. The program files, registry entries and the log are removed.
 
-For administrators: silent install `Poliekran-1.4.0-setup.exe /S`, silent uninstall `Poliekran-1.4.0-setup.exe /uninstall /S`. Exit codes: 0 success, 3 PowerPoint is running, 4 no .NET Framework 4.6.2, 5 the user folder path contains # or %.
+For administrators: silent install `Poliekran-1.4.1-setup.exe /S`, silent uninstall `Poliekran-1.4.1-setup.exe /uninstall /S`. Exit codes: 0 success, 3 PowerPoint is running, 4 no .NET Framework 4.6.2, 5 the user folder path contains # or %.
 
 ## 10. Troubleshooting
 
